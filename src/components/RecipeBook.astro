@@ -11,8 +11,9 @@ interface Props {
   measureNote?: string;
   portionNotes?: string[];
   tips?: Tip[];
+  showBothPortions?: boolean;
 }
-const { ingredients, groups, steps, measureNote, portionNotes = [], tips = [] } = Astro.props;
+const { ingredients, groups, steps, measureNote, portionNotes = [], tips = [], showBothPortions = false } = Astro.props;
 const indices = groups.flatMap(([, ids]) => ids);
 if (indices.length !== ingredients.length || new Set(indices).size !== ingredients.length || indices.some(i => !ingredients[i])) {
   throw new Error('Ingredient groups must include each ingredient exactly once');
@@ -23,17 +24,23 @@ const markIngredients = (html: string) => highlightIngredients(html, ingredients
 ---
 <div class="recipe-book">
   <aside class="rb-ingredients" id="ingredients" aria-labelledby="ingredients-title">
-    <input class="sr-only rb-p1" type="radio" name="portion" id="portion-1" checked />
-    <input class="sr-only rb-p2" type="radio" name="portion" id="portion-2" />
+    {!showBothPortions && <>
+      <input class="sr-only rb-p1" type="radio" name="portion" id="portion-1" checked />
+      <input class="sr-only rb-p2" type="radio" name="portion" id="portion-2" />
+    </>}
     <h2 class="rb-head" id="ingredients-title">재료
-      <span class="rb-seg" role="group" aria-label="인분 선택"><label for="portion-1">1–2인분</label><label for="portion-2">3–4인분</label></span>
+      {!showBothPortions && <span class="rb-seg" role="group" aria-label="인분 선택"><label for="portion-1">1–2인분</label><label for="portion-2">3–4인분</label></span>}
     </h2>
     {groups.map(([name, ids]) => <>
       <p class="rb-group">{name}</p>
-      <table>
+      <table class:list={{ 'rb-both-portions': showBothPortions }}>
+        {showBothPortions && <thead><tr><th scope="col">재료</th><th scope="col">1–2인분</th><th scope="col">3–4인분</th></tr></thead>}
         <tbody>{ids.map(i => <tr>
           <td>{ingredients[i][0].replace(' · 밑간용', '')}</td>
-          <td class="rb-q"><span class="rb-a1">{ingredients[i][1]}</span><span class="rb-a2">{ingredients[i][2]}</span></td>
+          {showBothPortions ? <>
+            <td class="rb-q">{ingredients[i][1]}</td>
+            <td class="rb-q">{ingredients[i][2]}</td>
+          </> : <td class="rb-q"><span class="rb-a1">{ingredients[i][1]}</span><span class="rb-a2">{ingredients[i][2]}</span></td>}
         </tr>)}</tbody>
       </table>
     </>)}
@@ -86,6 +93,8 @@ const markIngredients = (html: string) => highlightIngredients(html, ingredients
   .rb-ingredients table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 0; }
   .rb-ingredients td { padding: 7px 0; border: 0; border-bottom: 1px solid var(--line); vertical-align: top; }
   .rb-ingredients td.rb-q { text-align: right; color: #555; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 10px; }
+  .rb-both-portions th { padding: 7px 0 7px 8px; border-bottom: 1px solid var(--line); text-align: right; font-size: 12px; white-space: nowrap; }
+  .rb-both-portions th:first-child { padding-left: 0; text-align: left; }
   .recipe-book .rb-note { font-size: 13px; color: #777; line-height: 1.8; margin: 12px 0 0; }
   /* Measuring/portion notes are always open on wider screens and folded on phones. */
   .rb-notes-label { display: none; }
