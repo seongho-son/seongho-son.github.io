@@ -47,7 +47,7 @@ def wait(text,seconds=90):
   if text in s:return s
   if any(x in s for x in ['나중에 다시 시도','활동이 제한','문제가 발생','로그인하기']):raise RuntimeError(s)
   time.sleep(1)
- raise RuntimeError('Timed out waiting '+text+'\n'+s[-3000:])
+ raise TimeoutError('Timed out waiting '+text+'\n'+s[-3000:])
 def click(t):
  if t not in ('완료','공유하기'):
   ev('Array.from(document.querySelectorAll("button,[role=button]")).find(x=>x.textContent==='+json.dumps(t)+').click()')
@@ -60,9 +60,16 @@ def click(t):
  shot() # Complete the background frame before polling the next dialog.
 def shot(path=None):
  r=call('screenshot')
- if path:path.write_bytes(base64.b64decode(r['data']))
+ if path:
+  image=Path(r['path']).read_bytes() if r.get('path') else base64.b64decode(r['data'])
+  path.write_bytes(image)
 def profile():
- call('goto','--url',PROFILE);wait('프로필 편집');call('wait','--selector','a[href*="/p/"]')
+ call('goto','--url',PROFILE)
+ try:wait('프로필 편집',15)
+ except TimeoutError:
+  call('reload')
+  wait('프로필 편집')
+ call('wait','--selector','a[href*="/p/"]')
  return json.loads(ev('Array.from(document.querySelectorAll(\'a[href*="/p/"]\')).map(x=>x.href)'))
 def caption(entry):return paste_caption(Path(entry['caption']).read_text().strip())
 def editor_text(node):

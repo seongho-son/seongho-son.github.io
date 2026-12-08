@@ -16,6 +16,7 @@ class PublisherTests(unittest.TestCase):
         self.ig = importlib.util.module_from_spec(spec)
         with patch.dict(os.environ, INSTAGRAM_DIR=str(root)):
             spec.loader.exec_module(self.ig)
+        self.real_shot = self.ig.shot
         self.ig.shot = Mock()
         self.addCleanup(self.tmp.cleanup)
 
@@ -29,6 +30,25 @@ class PublisherTests(unittest.TestCase):
             unittest.mock.call('keypress', '--key', 'Enter'),
             unittest.mock.call('keypress', '--key', 'Enter'),
             unittest.mock.call('inserttext', '--text', 'last'),
+        ])
+
+    def test_last_slide_can_be_saved_from_orca_screenshot_path(self):
+        source = Path(self.tmp.name) / 'screenshot.png'
+        target = Path(self.tmp.name) / 'published-last-slide.png'
+        source.write_bytes(b'screenshot')
+        self.ig.call = Mock(return_value={'path': str(source)})
+        self.real_shot(target)
+        self.assertEqual(target.read_bytes(), source.read_bytes())
+
+    def test_profile_reloads_once_when_owner_controls_do_not_appear(self):
+        self.ig.call = Mock()
+        self.ig.wait = Mock(side_effect=[TimeoutError(), None])
+        self.ig.ev = Mock(return_value='["post"]')
+        self.assertEqual(self.ig.profile(), ['post'])
+        self.assertEqual(self.ig.call.call_args_list, [
+            unittest.mock.call('goto', '--url', self.ig.PROFILE),
+            unittest.mock.call('reload'),
+            unittest.mock.call('wait', '--selector', 'a[href*="/p/"]'),
         ])
 
     def test_reconcile_repairs_existing_posts_only(self):
